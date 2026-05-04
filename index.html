@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>術中低血壓互動判讀工具</title>
+
+<style>
+:root{
+  --bg:#f7f7f5;
+  --card:#ffffff;
+  --text:#1f1f1f;
+  --muted:#666;
+  --line:#d8d8d8;
+  --dark:#222;
+  --accent:#2f4f4f;
+  --danger:#8b1e1e;
+}
+
+*{box-sizing:border-box;}
+
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.7;
+}
+
+.container{
+  max-width:900px;
+  margin:0 auto;
+  padding:22px;
+}
+
+.header{
+  border-bottom:2px solid var(--dark);
+  padding-bottom:18px;
+  margin-bottom:20px;
+}
+
+h1{
+  font-size:24px;
+  margin:0 0 8px;
+  letter-spacing:0.5px;
+}
+
+.subtitle{
+  color:var(--muted);
+  font-size:15px;
+}
+
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:20px;
+  margin-bottom:18px;
+  box-shadow:0 6px 20px rgba(0,0,0,0.04);
+}
+
+.step-title{
+  font-size:20px;
+  font-weight:700;
+  margin-bottom:10px;
+}
+
+.question{
+  font-size:17px;
+  margin-bottom:18px;
+}
+
+.button-grid{
+  display:grid;
+  gap:12px;
+}
+
+button{
+  width:100%;
+  border:1.5px solid var(--dark);
+  background:#fff;
+  color:var(--text);
+  padding:14px 16px;
+  border-radius:14px;
+  font-size:16px;
+  text-align:left;
+  line-height:1.5;
+  cursor:pointer;
+}
+
+button:hover{
+  background:#efefef;
+}
+
+.primary{
+  background:var(--dark);
+  color:#fff;
+}
+
+.result{
+  border-left:5px solid var(--accent);
+  padding-left:14px;
+}
+
+.warning{
+  border-left:5px solid var(--danger);
+  padding-left:14px;
+  color:var(--danger);
+  font-weight:700;
+}
+
+.small{
+  font-size:14px;
+  color:var(--muted);
+}
+
+.path{
+  font-size:14px;
+  color:var(--muted);
+  margin-top:12px;
+  border-top:1px dashed var(--line);
+  padding-top:12px;
+}
+
+.footer{
+  font-size:13px;
+  color:var(--muted);
+  margin-top:28px;
+  border-top:1px solid var(--line);
+  padding-top:16px;
+}
+
+.logo{
+  text-align:right;
+  font-size:13px;
+  color:#777;
+  margin-top:10px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>術中低血壓互動判讀工具</h1>
+    <div class="subtitle">
+      Intraoperative Hypotension Decision Tool｜麻醉照護訓練版
+    </div>
+  </div>
+
+  <div id="app" class="card"></div>
+
+  <div class="footer">
+    本工具為教育訓練與臨床思考輔助用途，不能取代醫囑、院內SOP或麻醉醫師判斷。實際處置請依病人狀況、手術情境與單位規範執行。
+  </div>
+
+  <div class="logo">
+    The Sleep Book｜Anesthesia Learning Tool
+  </div>
+
+</div>
+
+<script>
+const app = document.getElementById("app");
+
+let path = [];
+
+const nodes = {
+  start: {
+    title: "Step 1｜確認是否為低血壓",
+    question: "目前狀況是否符合術中低血壓？例如 MAP < 65 mmHg、SBP 明顯下降，或較 baseline 下降超過 20%。",
+    options: [
+      { text: "是，血壓明顯下降", next: "confirm" },
+      { text: "不確定，先重新確認數值", next: "recheck" }
+    ]
+  },
+
+  recheck: {
+    title: "Step 1A｜先排除假性低血壓",
+    question: "請先確認 cuff 位置、A-line waveform、transducer 高度、病人手臂位置、量測週期與監測線路。",
+    options: [
+      { text: "確認後仍然低血壓", next: "confirm" },
+      { text: "發現監測問題，已修正", next: "artifact" }
+    ]
+  },
+
+  artifact: {
+    title: "結果｜監測誤差可能性高",
+    result: `
+      <div class="result">
+      目前較像是假性低血壓或監測誤差。<br><br>
+      建議：<br>
+      1. 修正 cuff / A-line / transducer 問題。<br>
+      2. 重新量測並觀察趨勢。<br>
+      3. 若仍反覆下降，回到低血壓流程重新評估。
+      </div>
+    `
+  },
+
+  confirm: {
+    title: "Step 2｜先看病人有沒有立即危險",
+    question: "是否合併以下任一情況：SpO₂下降、EtCO₂突然下降、心律不整、ST變化、大量出血、脈搏消失或意識/麻醉深度異常？",
+    options: [
+      { text: "有，合併危險徵象", next: "emergency" },
+      { text: "沒有，先進行系統性判斷", next: "depth" }
+    ]
+  },
+
+  emergency: {
+    title: "結果｜需立即通報與同步處置",
+    result: `
+      <div class="warning">
+      這不是單純血壓偏低，請立即通報麻醉醫師並同步處置。
+      </div>
+      <br>
+      <div class="result">
+      優先思考：<br>
+      1. 大量出血 / hypovolemia。<br>
+      2. Anaphylaxis。<br>
+      3. Pulmonary embolism / air embolism。<br>
+      4. Myocardial ischemia / arrhythmia。<br>
+      5. Tension pneumothorax。<br><br>
+      立即動作：提高警覺、確認氧合與通氣、通知團隊、準備急救藥物、輸液/輸血、血管收縮劑或強心劑。
+      </div>
+    `
+  },
+
+  depth: {
+    title: "Step 3｜是否可能麻醉過深或血管擴張？",
+    question: "是否剛 induction、剛加深麻醉、吸入麻醉濃度偏高、propofol/remifentanil 劑量偏高，或 BIS/EEG 顯示過深？",
+    options: [
+      { text: "是，可能麻醉過深或vasodilation", next: "vasodilation" },
+      { text: "不是很像，繼續判斷容量", next: "volume" }
+    ]
+  },
+
+  vasodilation: {
+    title: "結果｜優先考慮麻醉過深 / 血管擴張",
+    result: `
+      <div class="result">
+      可能原因：麻醉藥造成 systemic vasodilation 或 myocardial depression。<br><br>
+      建議處置方向：<br>
+      1. 檢查麻醉深度與藥物輸注速率。<br>
+      2. 視情況降低 inhalation agent、propofol 或 opioid。<br>
+      3. 評估心跳：若 HR 正常或偏快，可考慮 phenylephrine / norepinephrine。<br>
+      4. 若 HR 偏慢，需思考 bradycardia 造成的 CO 下降，可考慮 ephedrine 或 anticholinergic。<br>
+      5. 若合併心肌收縮差，單純升壓可能不夠，需評估 inotrope。
+      </div>
+    `
+  },
+
+  volume: {
+    title: "Step 4｜是否可能低血容量？",
+    question: "是否有出血、尿量少、禁食久、脫水、第三空間流失、姿勢改變後血壓下降，或 PPV/SVV 偏高？",
+    options: [
+      { text: "是，可能 hypovolemia", next: "hypovolemia" },
+      { text: "不明顯，繼續看心跳與心臟因素", next: "heartRate" }
+    ]
+  },
+
+  hypovolemia: {
+    title: "結果｜優先考慮低血容量",
+    result: `
+      <div class="result">
+      可能原因：出血、禁食/脫水、第三空間流失、血管內容量不足。<br><br>
+      建議處置方向：<br>
+      1. 估計出血量與手術野狀況。<br>
+      2. 檢查尿量、Hb、ABG、lactate、base deficit。<br>
+      3. 給予適當 crystalloid / colloid。<br>
+      4. 若懷疑失血，提早啟動輸血評估。<br>
+      5. 若補液後仍低血壓，需重新評估 vasodilation 或 cardiac cause。
+      </div>
+    `
+  },
+
+  heartRate: {
+    title: "Step 5｜心跳型態是什麼？",
+    question: "目前心跳比較接近哪一種？",
+    options: [
+      { text: "心跳偏慢", next: "brady" },
+      { text: "心跳偏快", next: "tachy" },
+      { text: "心跳正常，但血壓仍低", next: "normalHR" }
+    ]
+  },
+
+  brady: {
+    title: "結果｜低血壓合併心跳偏慢",
+    result: `
+      <div class="result">
+      可能原因：vagal reflex、neuraxial block、藥物作用、傳導異常、麻醉過深。<br><br>
+      建議處置方向：<br>
+      1. 立即確認脈搏與心電圖。<br>
+      2. 檢查是否牽拉腹膜、眼心反射、迷走神經刺激。<br>
+      3. 考慮 atropine / glycopyrrolate。<br>
+      4. 若合併低血壓，可考慮 ephedrine。<br>
+      5. 嚴重 bradycardia 或 unstable rhythm，立即通報並依 ACLS 思維處理。
+      </div>
+    `
+  },
+
+  tachy: {
+    title: "結果｜低血壓合併心跳偏快",
+    result: `
+      <div class="result">
+      可能原因：hypovolemia、出血、疼痛刺激、light anesthesia、sepsis、anaphylaxis、心律不整。<br><br>
+      建議處置方向：<br>
+      1. 先看出血與容量狀態。<br>
+      2. 確認麻醉深度是否不足。<br>
+      3. 看皮膚、氣道壓、EtCO₂，排除 anaphylaxis。<br>
+      4. 若為 arrhythmia，依 rhythm 判斷處置。<br>
+      5. 不要只看到低血壓就一直補 pressor，需找原因。
+      </div>
+    `
+  },
+
+  normalHR: {
+    title: "結果｜心跳正常但血壓低",
+    result: `
+      <div class="result">
+      可能原因：vasodilation、相對低血容量、麻醉藥影響、baseline antihypertensive effect。<br><br>
+      建議處置方向：<br>
+      1. 回頭檢查麻醉深度與用藥。<br>
+      2. 評估容量狀態與手術出血。<br>
+      3. 可依情境考慮 phenylephrine 或 norepinephrine。<br>
+      4. 若反覆發生，需思考是否有 occult bleeding、cardiac dysfunction 或 sepsis。
+      </div>
+    `
+  }
+};
+
+function render(nodeKey){
+  const node = nodes[nodeKey];
+
+  if(nodeKey !== "start"){
+    path.push(node.title.replace(/<[^>]*>/g, ""));
+  } else {
+    path = [];
+  }
+
+  let html = `
+    <div class="step-title">${node.title}</div>
+  `;
+
+  if(node.question){
+    html += `<div class="question">${node.question}</div>`;
+  }
+
+  if(node.options){
+    html += `<div class="button-grid">`;
+    node.options.forEach(opt=>{
+      html += `<button onclick="render('${opt.next}')">${opt.text}</button>`;
+    });
+    html += `</div>`;
+  }
+
+  if(node.result){
+    html += node.result;
+    html += `
+      <br>
+      <button class="primary" onclick="render('start')">重新開始判讀</button>
+    `;
+  }
+
+  if(path.length > 0){
+    html += `<div class="path">目前路徑：${path.join(" → ")}</div>`;
+  }
+
+  app.innerHTML = html;
+}
+
+render("start");
+</script>
+
+</body>
+</html>
